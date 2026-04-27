@@ -1,0 +1,32 @@
+# Sudoers example for python-service-manager
+#
+# This file shows the MINIMUM sudo privileges needed for the app
+# to manage systemd services without running as root.
+#
+# IMPORTANT: Install with visudo or place in /etc/sudoers.d/ as a dedicated file.
+# Replace 'psm' with the user running the Flask app.
+#
+# The app must be able to:
+# - Write service files to the managed directory (e.g., /etc/systemd/system)
+# - Run systemctl commands for managed services only
+#
+# If the app user owns the service directory, systemctl commands still
+# require privileges. A safe approach is passwordless sudo for exact commands.
+#
+# Option A: Grant full systemctl (simpler, broader)
+# psm ALL=(ALL) NOPASSWD: /bin/systemctl start *, /bin/systemctl stop *, \
+#     /bin/systemctl restart *, /bin/systemctl enable *, /bin/systemctl disable *, \
+#     /bin/systemctl daemon-reload, /bin/systemctl status *, /bin/systemctl is-active *, \
+#     /bin/systemctl is-enabled *
+#
+# Option B: Restrict to a specific service name prefix (advanced, use with care)
+# psm ALL=(ALL) NOPASSWD: /bin/systemctl start psm-*, /bin/systemctl stop psm-*, \
+#     /bin/systemctl restart psm-*, /bin/systemctl enable psm-*, /bin/systemctl disable psm-*, \
+#     /bin/systemctl daemon-reload
+#
+# For simplicity in this example we recommend Option A in controlled environments,
+# and Option B when multiple admins share the host.
+#
+# NOTE: The app validates it only acts on services it manages (file exists in its dir).
+# This sudoers config should be paired with that app-level check.
+

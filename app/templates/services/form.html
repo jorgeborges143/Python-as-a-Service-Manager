@@ -1,0 +1,359 @@
+{% extends "base.html" %}
+
+{% block title %}{{ 'Edit' if mode == 'edit' else 'New' }} Service - {{ config.APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h2 class="mb-4">{{ 'Edit' if mode == 'edit' else 'Create' }} Service</h2>
+
+    <form method="POST" id="serviceForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="environment_variables_json" id="envVarsJson">
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <ul class="nav nav-tabs card-header-tabs" id="serviceTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="basic-tab" data-bs-toggle="tab" data-bs-target="#basic" type="button" role="tab">Basic</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="execution-tab" data-bs-toggle="tab" data-bs-target="#execution" type="button" role="tab">Execution</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="systemd-tab" data-bs-toggle="tab" data-bs-target="#systemd" type="button" role="tab">Systemd</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="security-tab" data-bs-toggle="tab" data-bs-target="#security" type="button" role="tab">Security</button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview" type="button" role="tab">Preview</button>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="serviceTabContent">
+                    <!-- Basic Tab -->
+                    <div class="tab-pane fade show active" id="basic" role="tabpanel">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Service name</label>
+                                <input type="text" class="form-control" name="name" value="{{ service.name if service else '' }}" required {% if mode == 'edit' %}readonly{% endif %}>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Description</label>
+                                <input type="text" class="form-control" name="description" value="{{ service.description if service else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Working directory</label>
+                                <input type="text" class="form-control" name="working_directory" value="{{ service.working_directory if service else '' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Python script path</label>
+                                <input type="text" class="form-control" name="script_path" value="{{ service.script_path if service else '' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Virtualenv path</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" name="venv_path" id="venvPath" value="{{ service.venv_path if service else '' }}">
+                                    <button type="button" class="btn btn-outline-secondary" id="detectVenvBtn">
+                                        <i class="bi bi-magic"></i> Detect
+                                    </button>
+                                </div>
+                                <div class="form-text" id="venvInfo"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Python executable</label>
+                                <input type="text" class="form-control" name="python_executable" id="pythonExecutable" value="{{ service.python_executable if service else '/usr/bin/python3' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Arguments (JSON list)</label>
+                                <input type="text" class="form-control" name="arguments" value="{{ service.arguments if service else '' }}" placeholder='["--port", "8080"]'>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">.env file path</label>
+                                <input type="text" class="form-control" name="env_file_path" value="{{ service.env_file_path if service else '' }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Restart policy</label>
+                                <select class="form-select" name="restart_policy">
+                                    {% for opt in ['no','on-success','on-failure','on-abnormal','on-watchdog','on-abort','always'] %}
+                                    <option value="{{ opt }}" {% if service and service.restart_policy == opt %}selected{% elif not service and opt == 'on-failure' %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Restart delay (sec)</label>
+                                <input type="number" class="form-control" name="restart_sec" value="{{ service.restart_sec if service else 5 }}" min="0">
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="start_on_boot" id="startOnBoot" {% if not service or service.start_on_boot %}checked{% endif %}>
+                                    <label class="form-check-label" for="startOnBoot">Start on boot</label>
+                                </div>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Environment variables</label>
+                                <div id="envVarsContainer">
+                                    <!-- JS will populate rows here -->
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="addEnvVarBtn">
+                                    <i class="bi bi-plus-lg"></i> Add variable
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Execution Tab -->
+                    <div class="tab-pane fade" id="execution" role="tabpanel">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Run as user</label>
+                                <input type="text" class="form-control" name="run_user" value="{{ service.run_user if service else 'root' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Run as group</label>
+                                <input type="text" class="form-control" name="run_group" value="{{ service.run_group if service else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">StandardOutput</label>
+                                <select class="form-select" name="standard_output">
+                                    {% for opt in ['journal','inherit','null','tty'] %}
+                                    <option value="{{ opt }}" {% if service and service.standard_output == opt %}selected{% elif not service and opt == 'journal' %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">StandardError</label>
+                                <select class="form-select" name="standard_error">
+                                    {% for opt in ['journal','inherit','null','tty'] %}
+                                    <option value="{{ opt }}" {% if service and service.standard_error == opt %}selected{% elif not service and opt == 'journal' %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Systemd Tab -->
+                    <div class="tab-pane fade" id="systemd" role="tabpanel">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">After targets</label>
+                                <input type="text" class="form-control" name="after_targets" value="{{ service.after_targets if service else 'network.target' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Wants targets</label>
+                                <input type="text" class="form-control" name="wants_targets" value="{{ service.wants_targets if service else '' }}">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Type</label>
+                                <select class="form-select" name="service_type">
+                                    {% for opt in ['simple','forking','oneshot','dbus','notify','idle'] %}
+                                    <option value="{{ opt }}" {% if service and service.service_type == opt %}selected{% elif not service and opt == 'simple' %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">TimeoutStartSec</label>
+                                <input type="number" class="form-control" name="timeout_start_sec" value="{{ service.timeout_start_sec if service else '' }}" min="0">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">TimeoutStopSec</label>
+                                <input type="number" class="form-control" name="timeout_stop_sec" value="{{ service.timeout_stop_sec if service else '' }}" min="0">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">KillSignal</label>
+                                <select class="form-select" name="kill_signal">
+                                    <option value="">(default)</option>
+                                    {% for opt in ['SIGTERM','SIGKILL','SIGHUP','SIGINT'] %}
+                                    <option value="{{ opt }}" {% if service and service.kill_signal == opt %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">KillMode</label>
+                                <select class="form-select" name="kill_mode">
+                                    <option value="">(default)</option>
+                                    {% for opt in ['control-group','process','mixed','none'] %}
+                                    <option value="{{ opt }}" {% if service and service.kill_mode == opt %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">WantedBy</label>
+                                <input type="text" class="form-control" name="wanted_by" value="{{ service.wanted_by if service else 'multi-user.target' }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Security Tab -->
+                    <div class="tab-pane fade" id="security" role="tabpanel">
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="no_new_privileges" id="noNewPrivileges" {% if service and service.no_new_privileges %}checked{% endif %}>
+                                    <label class="form-check-label" for="noNewPrivileges">NoNewPrivileges</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="private_tmp" id="privateTmp" {% if service and service.private_tmp %}checked{% endif %}>
+                                    <label class="form-check-label" for="privateTmp">PrivateTmp</label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">ProtectSystem</label>
+                                <select class="form-select" name="protect_system">
+                                    <option value="">(default)</option>
+                                    {% for opt in ['yes','no','read-only','strict'] %}
+                                    <option value="{{ opt }}" {% if service and service.protect_system == opt %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">ProtectHome</label>
+                                <select class="form-select" name="protect_home">
+                                    <option value="">(default)</option>
+                                    {% for opt in ['yes','no','read-only'] %}
+                                    <option value="{{ opt }}" {% if service and service.protect_home == opt %}selected{% endif %}>{{ opt }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">ReadWritePaths (one per line)</label>
+                                <textarea class="form-control" name="read_write_paths" rows="3">{{ service.read_write_paths if service else '' }}</textarea>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">CapabilityBoundingSet</label>
+                                <input type="text" class="form-control" name="capability_bounding_set" value="{{ service.capability_bounding_set if service else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">RestrictAddressFamilies</label>
+                                <input type="text" class="form-control" name="restrict_address_families" value="{{ service.restrict_address_families if service else '' }}">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview Tab -->
+                    <div class="tab-pane fade" id="preview" role="tabpanel">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="text-muted small">Generated .service file preview</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="refreshPreviewBtn">
+                                <i class="bi bi-arrow-clockwise"></i> Refresh
+                            </button>
+                        </div>
+                        <pre class="bg-dark text-light p-3 rounded" style="max-height: 400px; overflow: auto;"><code id="previewCode"># Preview will appear here</code></pre>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-white d-flex justify-content-between">
+                <a href="{{ url_for('services.index') }}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-save me-1"></i> {{ 'Update' if mode == 'edit' else 'Create' }} Service
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Environment variables management
+let envVars = {{ env_vars | tojson }} || [];
+
+function renderEnvVars() {
+    const container = document.getElementById('envVarsContainer');
+    container.innerHTML = '';
+    envVars.forEach((ev, idx) => {
+        const row = document.createElement('div');
+        row.className = 'row g-2 mb-2';
+        row.innerHTML = `
+            <div class="col-5">
+                <input type="text" class="form-control form-control-sm env-key" placeholder="KEY" value="${ev.key || ''}">
+            </div>
+            <div class="col-5">
+                <input type="text" class="form-control form-control-sm env-value" placeholder="value" value="${ev.value || ''}">
+            </div>
+            <div class="col-2">
+                <button type="button" class="btn btn-sm btn-outline-danger w-100" onclick="removeEnvVar(${idx})">
+                    <i class="bi bi-trash"></i>
+                </button>
+            </div>
+        `;
+        container.appendChild(row);
+    });
+    updateEnvJson();
+}
+
+function addEnvVar() {
+    envVars.push({key:'', value:''});
+    renderEnvVars();
+}
+
+function removeEnvVar(idx) {
+    envVars.splice(idx, 1);
+    renderEnvVars();
+}
+
+function updateEnvJson() {
+    const rows = document.querySelectorAll('#envVarsContainer .row');
+    envVars = [];
+    rows.forEach(row => {
+        const key = row.querySelector('.env-key').value.trim();
+        const value = row.querySelector('.env-value').value.trim();
+        if (key) envVars.push({key, value});
+    });
+    document.getElementById('envVarsJson').value = JSON.stringify(envVars);
+}
+
+document.getElementById('addEnvVarBtn').addEventListener('click', addEnvVar);
+document.getElementById('envVarsContainer').addEventListener('input', updateEnvJson);
+renderEnvVars();
+
+// Venv detection
+document.getElementById('detectVenvBtn').addEventListener('click', async () => {
+    const venv = document.getElementById('venvPath').value.trim();
+    if (!venv) return;
+    const btn = document.getElementById('detectVenvBtn');
+    btn.disabled = true;
+    try {
+        const res = await fetch("{{ url_for('services.api_venv_info') }}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
+            },
+            body: JSON.stringify({venv})
+        });
+        const data = await res.json();
+        const info = document.getElementById('venvInfo');
+        if (data.found) {
+            document.getElementById('pythonExecutable').value = data.python;
+            info.innerHTML = `<span class="text-success"><i class="bi bi-check-circle"></i> ${data.version}</span>`;
+        } else {
+            info.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle"></i> Python not found in venv</span>`;
+        }
+    } catch (e) {
+        console.error(e);
+    } finally {
+        btn.disabled = false;
+    }
+});
+
+// Preview generation
+document.getElementById('refreshPreviewBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('refreshPreviewBtn');
+    btn.disabled = true;
+    try {
+        const formData = new FormData(document.getElementById('serviceForm'));
+        // For preview we don't need to persist, just generate client-side isn't possible,
+        // so we use a simple approximation or skip for now.
+        // Better: server-side preview endpoint with current form data
+        document.getElementById('previewCode').textContent = "# Server-side preview not yet implemented in this demo.";
+    } finally {
+        btn.disabled = false;
+    }
+});
+</script>
+{% endblock %}
+

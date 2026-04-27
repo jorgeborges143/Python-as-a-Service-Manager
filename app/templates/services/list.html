@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Services - {{ config.APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Managed Services</h2>
+        <div class="d-flex gap-2">
+            <form method="GET" action="{{ url_for('services.index') }}" class="d-flex gap-2">
+                <input type="text" name="q" class="form-control" placeholder="Search..." value="{{ q }}">
+                <select name="status" class="form-select" style="width: auto;">
+                    <option value="">All statuses</option>
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Running</option>
+                    <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Stopped</option>
+                    <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>Failed</option>
+                </select>
+                <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-search"></i></button>
+            </form>
+            <a href="{{ url_for('services.new') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i> New Service
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Status</th>
+                        <th>Boot</th>
+                        <th>User</th>
+                        <th>Description</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for svc in services %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('services.detail', id=svc.id) }}" class="fw-semibold text-decoration-none">{{ svc.name }}</a>
+                        </td>
+                        <td>
+                            {% if svc._active == 'active' %}
+                                <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Running</span>
+                            {% elif svc._active == 'failed' %}
+                                <span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Failed</span>
+                            {% else %}
+                                <span class="badge bg-secondary"><i class="bi bi-stop-circle me-1"></i>Stopped</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if svc.is_enabled %}
+                                <span class="badge bg-info">Enabled</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">Disabled</span>
+                            {% endif %}
+                        </td>
+                        <td><code>{{ svc.run_user }}</code></td>
+                        <td class="text-truncate" style="max-width: 300px;">{{ svc.description or '-' }}</td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <form method="POST" action="{{ url_for('services.start', id=svc.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-outline-success" title="Start">
+                                        <i class="bi bi-play-fill"></i>
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('services.stop', id=svc.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-outline-secondary" title="Stop">
+                                        <i class="bi bi-stop-fill"></i>
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('services.restart', id=svc.id) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-outline-primary" title="Restart">
+                                        <i class="bi bi-arrow-clockwise"></i>
+                                    </button>
+                                </form>
+                                <a href="{{ url_for('services.edit', id=svc.id) }}" class="btn btn-outline-dark" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No services found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

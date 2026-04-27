@@ -1,0 +1,19 @@
+[Unit]
+Description=Python Service Manager Web UI
+After=network.target
+
+[Service]
+Type=simple
+User=psm
+Group=psm
+WorkingDirectory=/opt/python-service-manager
+Environment=FLASK_CONFIG=production
+ExecStart=/opt/python-service-manager/venv/bin/gunicorn -c deploy/gunicorn.conf.py run:app
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

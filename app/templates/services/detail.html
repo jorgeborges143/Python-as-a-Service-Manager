@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}{{ service.name }} - {{ config.APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-start mb-4">
+        <div>
+            <h2 class="mb-1">{{ service.name }}</h2>
+            <p class="text-muted mb-0">{{ service.description or 'No description' }}</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('services.edit', id=service.id) }}" class="btn btn-outline-dark">
+                <i class="bi bi-pencil me-1"></i> Edit
+            </a>
+            <a href="{{ url_for('services.download', id=service.id) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-download me-1"></i> Download .service
+            </a>
+            <form method="POST" action="{{ url_for('services.delete', id=service.id) }}" class="d-inline"
+                  onsubmit="return confirm('Delete this service? This cannot be undone (backup will be created).');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline-danger">
+                    <i class="bi bi-trash me-1"></i> Delete
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Status & Actions</div>
+                <div class="card-body">
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <span class="badge bg-{{ 'success' if active else 'secondary' }} fs-6">
+                            {{ 'Active' if active else 'Inactive' }}
+                        </span>
+                        <span class="badge bg-{{ 'info' if enabled else 'light text-dark border' }} fs-6">
+                            {{ 'Enabled' if enabled else 'Disabled' }}
+                        </span>
+                    </div>
+                    <div class="btn-group">
+                        <form method="POST" action="{{ url_for('services.start', id=service.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-success"><i class="bi bi-play-fill"></i> Start</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('services.stop', id=service.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-secondary"><i class="bi bi-stop-fill"></i> Stop</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('services.restart', id=service.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-clockwise"></i> Restart</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('services.enable', id=service.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-info">Enable</button>
+                        </form>
+                        <form method="POST" action="{{ url_for('services.disable', id=service.id) }}" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-warning">Disable</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Configuration</div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6"><strong>User:</strong> <code>{{ service.run_user }}</code></div>
+                        <div class="col-md-6"><strong>Group:</strong> <code>{{ service.run_group or '-' }}</code></div>
+                        <div class="col-md-6"><strong>Working Directory:</strong> <code>{{ service.working_directory }}</code></div>
+                        <div class="col-md-6"><strong>Script:</strong> <code>{{ service.script_path }}</code></div>
+                        <div class="col-md-6"><strong>Python:</strong> <code>{{ service.python_executable }}</code></div>
+                        <div class="col-md-6"><strong>Venv:</strong> <code>{{ service.venv_path or '-' }}</code></div>
+                        <div class="col-md-6"><strong>Restart:</strong> {{ service.restart_policy }} / {{ service.restart_sec }}s</div>
+                        <div class="col-md-6"><strong>Type:</strong> {{ service.service_type }}</div>
+                        <div class="col-12"><strong>ExecStart:</strong> <code>{{ service.exec_start }}</code></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold d-flex justify-content-between align-items-center">
+                    <span>Generated .service Preview</span>
+                    <a href="{{ url_for('services.download', id=service.id) }}" class="btn btn-sm btn-outline-secondary">Download</a>
+                </div>
+                <div class="card-body p-0">
+                    <pre class="bg-dark text-light p-3 mb-0" style="max-height: 400px; overflow: auto;"><code>{{ preview }}</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white fw-semibold">Quick Links</div>
+                <div class="list-group list-group-flush">
+                    <a href="{{ url_for('services.logs', id=service.id) }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-journal-text me-2"></i>View Logs
+                    </a>
+                    <a href="{{ url_for('services.backups', id=service.id) }}" class="list-group-item list-group-item-action">
+                        <i class="bi bi-archive me-2"></i>Backups
+                    </a>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-white fw-semibold">Backups</div>
+                <ul class="list-group list-group-flush">
+                    {% for b in backups[:5] %}
+                    <li class="list-group-item d-flex justify-content-between align-items-center">
+                        <small>{{ b.timestamp_str }}</small>
+                        <span class="badge bg-light text-dark border">{{ b.size }} B</span>
+                    </li>
+                    {% else %}
+                    <li class="list-group-item text-muted">No backups yet.</li>
+                    {% endfor %}
+                </ul>
+                {% if backups|length > 5 %}
+                <div class="card-footer">
+                    <a href="{{ url_for('services.backups', id=service.id) }}" class="btn btn-sm btn-outline-secondary w-100">View all</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

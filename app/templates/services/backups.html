@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block title %}Backups: {{ service.name }} - {{ config.APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="mb-0">Backups: {{ service.name }}</h2>
+        <a href="{{ url_for('services.detail', id=service.id) }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i> Back
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Timestamp</th>
+                        <th>Filename</th>
+                        <th>Size</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in backups %}
+                    <tr>
+                        <td>{{ b.created_at }}</td>
+                        <td><code>{{ b.filename }}</code></td>
+                        <td>{{ b.size }} B</td>
+                        <td class="text-end">
+                            <div class="btn-group btn-group-sm">
+                                <form method="POST" action="{{ url_for('services.restore_backup', id=service.id) }}" class="d-inline"
+                                      onsubmit="return confirm('Restore this backup? Current config will be backed up first.');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="filename" value="{{ b.filename }}">
+                                    <button type="submit" class="btn btn-outline-primary">Restore</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('services.delete_backup_route', id=service.id) }}" class="d-inline"
+                                      onsubmit="return confirm('Delete this backup permanently?');">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="filename" value="{{ b.filename }}">
+                                    <button type="submit" class="btn btn-outline-danger">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-4">No backups found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

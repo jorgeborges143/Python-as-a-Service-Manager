@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Import Service - {{ config.APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <h2 class="mb-4">Import Existing Service</h2>
+
+    <div class="card shadow-sm" style="max-width: 600px;">
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('services.import_service') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label">Path to .service file</label>
+                    <input type="text" class="form-control" name="path" placeholder="/etc/systemd/system/myapp.service" required>
+                    <div class="form-text">Full path to an existing systemd service file.</div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Name (optional)</label>
+                    <input type="text" class="form-control" name="name" placeholder="Leave blank to use filename">
+                    <div class="form-text">Override the imported service name.</div>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-box-arrow-in-down me-1"></i> Import
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
